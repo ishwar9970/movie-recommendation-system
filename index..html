@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#24364b">
+<title>Random Movie Recommendation System</title>
+<style>
+:root {
+  --bg:#f3f5f7; --panel:#fff; --ink:#202936; --muted:#657184;
+  --line:#e1e6ec; --blue:#315f91; --blue-dark:#244a73;
+}
+* { box-sizing:border-box; }
+html { -webkit-text-size-adjust:100%; }
+body { margin:0; background:var(--bg); color:var(--ink); font-family:Arial,Helvetica,sans-serif; line-height:1.5; }
+header { background:#24364b; color:#fff; padding:30px 0; }
+.container { width:min(1050px, calc(100% - 32px)); margin:0 auto; }
+.eyebrow { margin:0 0 7px; color:#c6d6e7; font-size:12px; letter-spacing:1.8px; font-weight:700; }
+h1 { margin:0; font-size:clamp(25px,5vw,36px); line-height:1.2; }
+header .intro { margin:9px 0 0; color:#d5deea; }
+main { padding:22px 0 36px; }
+.panel { background:var(--panel); border:1px solid var(--line); border-radius:11px; padding:20px; margin-bottom:17px; }
+h2 { margin:0; font-size:21px; }
+.description { color:var(--muted); margin:4px 0 0; }
+.controls { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-top:16px; }
+label { font-weight:700; font-size:14px; }
+select,button { font:inherit; min-height:42px; border-radius:7px; }
+select { padding:8px 34px 8px 10px; border:1px solid #cbd3dd; background:#fff; color:var(--ink); }
+button { padding:9px 14px; border:1px solid transparent; cursor:pointer; font-weight:700; }
+button:focus-visible,select:focus-visible { outline:3px solid #9fc5ed; outline-offset:2px; }
+.primary { background:var(--blue); color:#fff; }
+.primary:active { background:var(--blue-dark); }
+.secondary { background:#edf1f5; color:#344256; border-color:var(--line); }
+button:disabled { cursor:default; background:#e8f0e9; color:#42634a; border-color:#d4e3d6; }
+.recommendation { margin-top:15px; padding:15px; border:1px dashed #cbd5e1; border-radius:8px; background:#f8fafc; }
+.recommendation.empty { color:var(--muted); }
+.movie-title { margin:0 0 5px; font-size:16px; font-weight:700; }
+.movie-meta { margin:0 0 11px; color:var(--muted); font-size:14px; }
+.section-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:15px; }
+.count { color:var(--muted); font-size:13px; white-space:nowrap; }
+.movie-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr)); gap:11px; }
+.movie-card { min-width:0; border:1px solid var(--line); border-radius:8px; padding:13px; background:#fff; }
+.movie-card .movie-title { overflow-wrap:anywhere; }
+.movie-card button { min-height:36px; padding:7px 10px; font-size:13px; }
+.empty-message { color:var(--muted); margin:0; }
+.footer-note { margin:0; text-align:center; color:var(--muted); font-size:12px; }
+@media(max-width:600px) {
+  header { padding:25px 0; }
+  .container { width:calc(100% - 24px); }
+  main { padding-top:14px; }
+  .panel { padding:15px; margin-bottom:13px; }
+  .controls { align-items:stretch; flex-direction:column; }
+  .controls label { margin-bottom:-5px; }
+  select,.controls button { width:100%; }
+  .section-heading { align-items:flex-start; flex-direction:column; }
+  .section-heading button { width:100%; }
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="container">
+    <p class="eyebrow">MOVIE DISCOVERY</p>
+    <h1>Random Movie Recommendation System</h1>
+    <p class="intro">Find your next movie, one random pick at a time.</p>
+  </div>
+</header>
+<main class="container">
+  <section class="panel">
+    <h2>Get a recommendation</h2>
+    <p class="description">Choose a genre or let us surprise you.</p>
+    <div class="controls">
+      <label for="genreSelect">Genre</label>
+      <select id="genreSelect"><option value="all">Any genre</option></select>
+      <button type="button" id="recommendBtn" class="primary">Recommend a movie</button>
+    </div>
+    <div id="recommendation" class="recommendation empty" aria-live="polite">Your movie recommendation will appear here.</div>
+  </section>
+
+  <section class="panel">
+    <div class="section-heading">
+      <div><h2>Movie collection</h2><p class="description">Browse all movies in the project.</p></div>
+      <span id="movieCount" class="count"></span>
+    </div>
+    <div id="movieGrid" class="movie-grid"></div>
+  </section>
+
+  <section class="panel">
+    <div class="section-heading">
+      <div><h2>My watchlist</h2><p class="description">Movies you have marked as watched.</p></div>
+      <button type="button" id="clearBtn" class="secondary">Clear watchlist</button>
+    </div>
+    <div id="watchlist" class="movie-grid"></div>
+  </section>
+  <p class="footer-note">Your watchlist is saved in this browser on this device.</p>
+</main>
+
+<script>
+"use strict";
+const movies = [{"id": "M001", "title": "The Shawshank Redemption", "genre": "Drama", "year": 1994, "rating": 9.3, "language": "English"}, {"id": "M002", "title": "The Godfather", "genre": "Crime", "year": 1972, "rating": 9.2, "language": "English"}, {"id": "M003", "title": "The Dark Knight", "genre": "Action", "year": 2008, "rating": 9.0, "language": "English"}, {"id": "M004", "title": "12 Angry Men", "genre": "Drama", "year": 1957, "rating": 9.0, "language": "English"}, {"id": "M005", "title": "Schindler's List", "genre": "Drama", "year": 1993, "rating": 9.0, "language": "English"}, {"id": "M006", "title": "The Lord of the Rings: The Return of the King", "genre": "Fantasy", "year": 2003, "rating": 9.0, "language": "English"}, {"id": "M007", "title": "Pulp Fiction", "genre": "Crime", "year": 1994, "rating": 8.9, "language": "English"}, {"id": "M008", "title": "The Good the Bad and the Ugly", "genre": "Western", "year": 1966, "rating": 8.8, "language": "Italian"}, {"id": "M009", "title": "Forrest Gump", "genre": "Drama", "year": 1994, "rating": 8.8, "language": "English"}, {"id": "M010", "title": "Inception", "genre": "Science Fiction", "year": 2010, "rating": 8.8, "language": "English"}, {"id": "M011", "title": "The Matrix", "genre": "Science Fiction", "year": 1999, "rating": 8.7, "language": "English"}, {"id": "M012", "title": "Goodfellas", "genre": "Crime", "year": 1990, "rating": 8.7, "language": "English"}, {"id": "M013", "title": "Seven Samurai", "genre": "Action", "year": 1954, "rating": 8.6, "language": "Japanese"}, {"id": "M014", "title": "City of God", "genre": "Crime", "year": 2002, "rating": 8.6, "language": "Portuguese"}, {"id": "M015", "title": "Spirited Away", "genre": "Animation", "year": 2001, "rating": 8.6, "language": "Japanese"}, {"id": "M016", "title": "Parasite", "genre": "Thriller", "year": 2019, "rating": 8.5, "language": "Korean"}, {"id": "M017", "title": "The Green Mile", "genre": "Drama", "year": 1999, "rating": 8.6, "language": "English"}, {"id": "M018", "title": "Interstellar", "genre": "Science Fiction", "year": 2014, "rating": 8.7, "language": "English"}, {"id": "M019", "title": "The Lion King", "genre": "Animation", "year": 1994, "rating": 8.5, "language": "English"}, {"id": "M020", "title": "Gladiator", "genre": "Action", "year": 2000, "rating": 8.5, "language": "English"}, {"id": "M021", "title": "The Departed", "genre": "Crime", "year": 2006, "rating": 8.5, "language": "English"}, {"id": "M022", "title": "Back to the Future", "genre": "Science Fiction", "year": 1985, "rating": 8.5, "language": "English"}, {"id": "M023", "title": "Whiplash", "genre": "Drama", "year": 2014, "rating": 8.5, "language": "English"}, {"id": "M024", "title": "The Prestige", "genre": "Thriller", "year": 2006, "rating": 8.5, "language": "English"}, {"id": "M025", "title": "The Grand Budapest Hotel", "genre": "Comedy", "year": 2014, "rating": 8.1, "language": "English"}, {"id": "M026", "title": "Amelie", "genre": "Comedy", "year": 2001, "rating": 8.3, "language": "French"}, {"id": "M027", "title": "Coco", "genre": "Animation", "year": 2017, "rating": 8.4, "language": "Spanish"}, {"id": "M028", "title": "Howl's Moving Castle", "genre": "Fantasy", "year": 2004, "rating": 8.2, "language": "Japanese"}, {"id": "M029", "title": "The Intouchables", "genre": "Comedy", "year": 2011, "rating": 8.5, "language": "French"}, {"id": "M030", "title": "Your Name", "genre": "Animation", "year": 2016, "rating": 8.4, "language": "Japanese"}];
+const initialWatchedIds = ["M001", "M012", "M013", "M026"];
+const storageKey = "movieRecommendationWatchedIds";
+let watchedIds = loadWatchedIds();
+let currentRecommendationId = null;
+
+const genreSelect = document.getElementById("genreSelect");
+const recommendationBox = document.getElementById("recommendation");
+const movieGrid = document.getElementById("movieGrid");
+const watchlistBox = document.getElementById("watchlist");
+
+function loadWatchedIds() {
+  try {
+    const saved = localStorage.getItem(storageKey);
+    return new Set(saved === null ? initialWatchedIds : JSON.parse(saved));
+  } catch (error) {
+    return new Set(initialWatchedIds);
+  }
+}
+function saveWatchedIds() {
+  try { localStorage.setItem(storageKey, JSON.stringify([...watchedIds])); }
+  catch (error) { /* The page still works if this browser blocks local storage. */ }
+}
+function details(movie) {
+  return `${movie.year} · ${movie.genre} · Rating: ${movie.rating.toFixed(1)}/10 · ${movie.language}`;
+}
+function makeCard(movie) {
+  const card = document.createElement("article");
+  card.className = "movie-card";
+  const title = document.createElement("p");
+  title.className = "movie-title";
+  title.textContent = movie.title;
+  const meta = document.createElement("p");
+  meta.className = "movie-meta";
+  meta.textContent = details(movie);
+  const button = document.createElement("button");
+  const isWatched = watchedIds.has(movie.id);
+  button.className = isWatched ? "secondary" : "primary";
+  button.textContent = isWatched ? "Already watched" : "Mark as watched";
+  button.disabled = isWatched;
+  button.type = "button";
+  button.addEventListener("click", () => markAsWatched(movie.id));
+  card.append(title, meta, button);
+  return card;
+}
+function renderMovies() {
+  movieGrid.replaceChildren();
+  document.getElementById("movieCount").textContent = `${movies.length} movies`;
+  movies.forEach(movie => movieGrid.appendChild(makeCard(movie)));
+  watchlistBox.replaceChildren();
+  const watchedMovies = movies.filter(movie => watchedIds.has(movie.id));
+  if (watchedMovies.length === 0) {
+    const message = document.createElement("p");
+    message.className = "empty-message";
+    message.textContent = "Your watchlist is empty.";
+    watchlistBox.appendChild(message);
+  } else {
+    watchedMovies.forEach(movie => watchlistBox.appendChild(makeCard(movie)));
+  }
+}
+function showRecommendation(movie) {
+  recommendationBox.className = "recommendation";
+  recommendationBox.replaceChildren();
+  const title = document.createElement("p");
+  title.className = "movie-title";
+  title.textContent = movie.title;
+  const meta = document.createElement("p");
+  meta.className = "movie-meta";
+  meta.textContent = details(movie);
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "primary";
+  button.textContent = "Mark as watched";
+  button.addEventListener("click", () => markAsWatched(movie.id));
+  recommendationBox.append(title, meta, button);
+}
+function markAsWatched(id) {
+  watchedIds.add(id);
+  saveWatchedIds();
+  renderMovies();
+  if (currentRecommendationId === id) {
+    const movie = movies.find(item => item.id === id);
+    recommendationBox.className = "recommendation";
+    recommendationBox.replaceChildren();
+    const title = document.createElement("p");
+    title.className = "movie-title";
+    title.textContent = movie.title;
+    const note = document.createElement("p");
+    note.className = "description";
+    note.textContent = "Saved to your watchlist.";
+    recommendationBox.append(title, note);
+  }
+}
+function recommendMovie() {
+  const genre = genreSelect.value;
+  const choices = movies.filter(movie => !watchedIds.has(movie.id) && (genre === "all" || movie.genre === genre));
+  currentRecommendationId = null;
+  if (choices.length === 0) {
+    recommendationBox.className = "recommendation empty";
+    recommendationBox.textContent = genre === "all" ? "You have watched every movie in the collection." : `No unwatched ${genre} movies are available.`;
+    return;
+  }
+  const movie = choices[Math.floor(Math.random() * choices.length)];
+  currentRecommendationId = movie.id;
+  showRecommendation(movie);
+}
+function clearWatchlist() {
+  if (watchedIds.size === 0) {
+    alert("Your watchlist is already empty.");
+    return;
+  }
+  if (confirm("Clear all watched movies from your watchlist?")) {
+    watchedIds.clear();
+    saveWatchedIds();
+    currentRecommendationId = null;
+    recommendationBox.className = "recommendation empty";
+    recommendationBox.textContent = "Your movie recommendation will appear here.";
+    renderMovies();
+  }
+}
+[...new Set(movies.map(movie => movie.genre))].sort().forEach(genre => {
+  const option = document.createElement("option");
+  option.value = genre;
+  option.textContent = genre;
+  genreSelect.appendChild(option);
+});
+document.getElementById("recommendBtn").addEventListener("click", recommendMovie);
+document.getElementById("clearBtn").addEventListener("click", clearWatchlist);
+renderMovies();
+</script>
+</body>
+</html>
